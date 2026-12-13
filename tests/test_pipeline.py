@@ -40,6 +40,21 @@ def test_bot_module_imports():
             "AnthropicLLMService",
             "CartesiaTTSService",
         ),
+        (
+            {
+                "LLM_PROVIDER": "gemini",
+                "STT_PROVIDER": "gemini",
+                "TTS_PROVIDER": "gemini",
+                "GEMINI_API_KEY": "AIzaSy-test-key",
+                "LLM_MODEL": "",
+                "STT_MODEL": "",
+                "TTS_MODEL": "",
+                "TTS_VOICE": "Kore",
+            },
+            "GeminiSTTService",
+            "GoogleLLMService",
+            "GeminiTTSService",
+        ),
     ],
 )
 def test_service_factory(base_env, overrides, stt_cls, llm_cls, tts_cls):
@@ -55,6 +70,20 @@ def test_openai_compatible_base_url(base_env):
     cfg = load_config({**base_env, "LLM_BASE_URL": "http://localhost:11434/v1"})
     llm = build_llm(cfg, "x")
     assert "localhost:11434" in str(llm._client.base_url)
+
+
+def test_gemini_live_service_builds(base_env):
+    cfg = load_config(
+        {
+            **base_env,
+            "LLM_PROVIDER": "gemini-live",
+            "GEMINI_API_KEY": "AIzaSy-test-key",
+            "TTS_VOICE": "Kore",
+        }
+    )
+    cfg.validate()
+    llm = build_llm(cfg, build_system_prompt(cfg))
+    assert type(llm).__name__ == "GeminiLiveLLMService"
 
 
 def test_tool_registers_on_llm(base_env):

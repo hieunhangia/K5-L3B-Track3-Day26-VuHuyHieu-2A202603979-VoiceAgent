@@ -43,9 +43,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
     kb = KnowledgeBase.from_file(cfg.knowledge_path)
     logger.info("Session {} | KB {} mục | {}", session_id, len(kb), cfg.summary())
 
-    stt = build_stt(cfg)
     llm = build_llm(cfg, build_system_prompt(cfg))
-    tts = build_tts(cfg)
     llm.register_function(SEARCH_KNOWLEDGE, make_knowledge_handler(kb, cfg))
 
     context = LLMContext(tools=ToolsSchema(standard_tools=[knowledge_tool_schema()]))
@@ -58,8 +56,12 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
         ),
     )
 
-    pipeline = Pipeline(
-        [
+    if cfg.is_speech_to_speech():
+        stages = [transport.input(), user_aggregator, llm, transport.output(), assistant_aggregator]
+    else:
+        stt = build_stt(cfg)
+        tts = build_tts(cfg)
+        stages = [
             transport.input(),
             stt,
             user_aggregator,
@@ -68,7 +70,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
             transport.output(),
             assistant_aggregator,
         ]
-    )
+    pipeline = Pipeline(stages)
 
     worker = PipelineWorker(
         pipeline,
@@ -88,7 +90,15 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
 
     @worker.rtvi.event_handler("on_client_ready")
     async def on_client_ready(rtvi):
-        if cfg.greeting:
+        if cfg.is_speech_to_speech():
+            prompt = (
+                f"Hãy chào người dùng đúng câu sau: {cfg.greeting}"
+                if cfg.greeting
+                else "Hãy chào và giới thiệu bản thân trong một câu."
+            )
+            context.add_message({"role": "developer", "content": prompt})
+            await worker.queue_frames([LLMRunFrame()])
+        elif cfg.greeting:
             context.add_message({"role": "assistant", "content": cfg.greeting})
             transcript.write("assistant", cfg.greeting, greeting=True)
             await worker.queue_frames([TTSSpeakFrame(cfg.greeting)])

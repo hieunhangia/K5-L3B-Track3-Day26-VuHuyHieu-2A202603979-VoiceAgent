@@ -12,9 +12,9 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-LLM_PROVIDERS = ("openai", "anthropic")
-STT_PROVIDERS = ("openai", "deepgram")
-TTS_PROVIDERS = ("openai", "cartesia")
+LLM_PROVIDERS = ("openai", "anthropic", "gemini", "gemini-live")
+STT_PROVIDERS = ("openai", "deepgram", "gemini")
+TTS_PROVIDERS = ("openai", "cartesia", "gemini")
 
 # Provider -> biến môi trường chứa API key.
 API_KEY_ENV = {
@@ -22,15 +22,21 @@ API_KEY_ENV = {
     "anthropic": "ANTHROPIC_API_KEY",
     "deepgram": "DEEPGRAM_API_KEY",
     "cartesia": "CARTESIA_API_KEY",
+    "gemini": "GEMINI_API_KEY",
+    "gemini-live": "GEMINI_API_KEY",
 }
 
 DEFAULT_MODELS = {
     ("llm", "openai"): "gpt-4.1-mini",
     ("llm", "anthropic"): "",  # để Pipecat chọn mặc định
+    ("llm", "gemini"): "",  # để Pipecat chọn mặc định
+    ("llm", "gemini-live"): "models/gemini-3.8-live",
     ("stt", "openai"): "gpt-4o-transcribe",
     ("stt", "deepgram"): "nova-3",
+    ("stt", "gemini"): "",  # để Pipecat chọn mặc định
     ("tts", "openai"): "gpt-realtime-2.1-mini",
     ("tts", "cartesia"): "",  # để Pipecat chọn mặc định
+    ("tts", "gemini"): "",  # để Pipecat chọn mặc định
 }
 
 PLACEHOLDER_KEYS = {"", "sk-replace_me", "replace_me"}
@@ -79,7 +85,12 @@ class AgentConfig:
         provider = getattr(self, f"{kind}_provider")
         return explicit or DEFAULT_MODELS.get((kind, provider), "")
 
+    def is_speech_to_speech(self) -> bool:
+        return self.llm_provider == "gemini-live"
+
     def required_providers(self) -> set[str]:
+        if self.is_speech_to_speech():
+            return {self.llm_provider}
         return {self.llm_provider, self.stt_provider, self.tts_provider}
 
     def api_key(self, provider: str) -> str:
@@ -174,7 +185,10 @@ def load_config(env: Mapping[str, str] | None = None) -> AgentConfig:
         vad_stop_secs=_parse(errors, "VAD_STOP_SECS", get("VAD_STOP_SECS", "0.2"), float),
         vad_confidence=_parse(errors, "VAD_CONFIDENCE", get("VAD_CONFIDENCE", "0.7"), float),
         allow_interruptions=_parse_bool(errors, "ALLOW_INTERRUPTIONS", get("ALLOW_INTERRUPTIONS")),
-        api_keys={p: get(name) for p, name in API_KEY_ENV.items()},
+        api_keys={
+            p: get(name) or (get("GOOGLE_API_KEY") if p in {"gemini", "gemini-live"} else "")
+            for p, name in API_KEY_ENV.items()
+        },
     )
     if errors:
         raise ConfigError("Cấu hình không hợp lệ:\n  - " + "\n  - ".join(errors))

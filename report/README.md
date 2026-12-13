@@ -2,9 +2,9 @@
 
 ## Người nộp
 
-- Họ tên và MSSV (hoặc tên nhóm):
-- Lớp (L3A / L3B):
-- Domain đã chọn:
+- Họ tên và MSSV (hoặc tên nhóm): Vũ Huy Hiệu - 2A202603979
+- Lớp (L3A / L3B): L3B
+- Domain đã chọn: Hỏi đáp dịch vụ & bảo hành cửa hàng công nghệ TechZone
 
 ## Video demo
 
@@ -17,6 +17,6 @@ Link video: <dán link Google Drive vào đây>
 
 | Công cụ | Dùng cho phần nào |
 | --- | --- |
-| | |
+| Antigravity (Gemini) | Hỗ trợ tích hợp provider Gemini (`config.py`, `services.py`, `cli.py`, tests) và rà soát cấu trúc kiểm thử |
 
 Không dùng AI thì ghi "Không sử dụng".

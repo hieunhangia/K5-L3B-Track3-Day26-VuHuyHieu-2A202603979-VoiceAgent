@@ -74,3 +74,31 @@ def test_summary_never_leaks_api_key(base_env):
     rendered = repr(cfg) + str(cfg.summary())
     assert base_env["OPENAI_API_KEY"] not in rendered
     assert mask_secret("sk-replace_me") == "<chưa đặt>"
+
+
+def test_gemini_providers_require_gemini_key(base_env):
+    env = {
+        **base_env,
+        "LLM_PROVIDER": "gemini",
+        "STT_PROVIDER": "gemini",
+        "TTS_PROVIDER": "gemini",
+    }
+    with pytest.raises(ConfigError, match="GEMINI_API_KEY"):
+        load_config(env).validate()
+
+    valid = load_config({**env, "GEMINI_API_KEY": "AIzaSy-test-key"})
+    valid.validate()
+    assert valid.required_providers() == {"gemini"}
+
+
+def test_gemini_live_is_speech_to_speech(base_env):
+    env = {
+        **base_env,
+        "LLM_PROVIDER": "gemini-live",
+        "GEMINI_API_KEY": "AIzaSy-test-key",
+    }
+    cfg = load_config(env)
+    cfg.validate()
+    assert cfg.is_speech_to_speech() is True
+    assert cfg.required_providers() == {"gemini-live"}
+    assert cfg.model_for("llm") == "models/gemini-3.8-live"
